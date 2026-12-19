@@ -1,0 +1,75 @@
+# Foundry global configuration (~/.config/foundry/foundry.toml)
+# Override any section per repository in <project>/.foundry/foundry.toml.
+
+[workflow]
+retro_on_friction_only = true   # Step 16: skip /retro on clean 1-shot PRs
+require_pr_evidence = true      # Step 11: require criteria table + proof in PR body
+include_model_footer = true     # Step 10: append "Created with <model> in <harness>."
+
+[labels]
+ready = "ready-for-agent"
+in_progress = "foundry:in-progress"
+blocked = "foundry:blocked"
+
+[watchdog]
+e2e_silence_seconds = 180       # Kill hung verify runs after 3 min with no log output
+ticket_poll_minutes = 30        # Ticket queue watcher cadence
+max_attempts = 3                # Failure ladder cap -> Draft PR + notify owner
+
+# ---------------------------------------------------------------------------
+# Per-role agent & model routing (T3 Code provider / model / options)
+# Any project can override individual roles in <project>/.foundry/foundry.toml
+# ---------------------------------------------------------------------------
+
+[agents.planner]                # Step 0-1: natural-language planning, grilling, spec, tickets
+provider = "antigravity"
+model = "gemini-4-neon"
+options = { thought_level = "high" }
+
+[agents.worker]                 # Step 2-5, 8-12: implement, TDD, fixes, PR, babysit
+provider = "claudeAgent"
+model = "claude-opus-5-5"
+options = { effort = "high" }
+
+[agents.verifier]               # Step 6: per-repo verify-<app> + criteria table
+provider = "antigravity"
+model = "gemini-helium"
+options = { thought_level = "xhigh" }
+
+[agents.reviewer_standards]     # Step 7a: Standards + 12 Fowler smells (fresh context)
+provider = "antigravity"
+model = "gemini-helium"
+options = { thought_level = "xhigh" }
+
+[agents.reviewer_spec]          # Step 7b: Spec compliance (fresh context)
+provider = "antigravity"
+model = "gemini-helium"
+options = { thought_level = "xhigh" }
+
+[agents.retro]                  # Step 16 & 18: friction retro + /correct PRs + spec retro
+provider = "antigravity"
+model = "gemini-helium"
+options = { thought_level = "xhigh" }
+
+# ---------------------------------------------------------------------------
+# Risk-tier merge gate (Step 13)
+# Built-in HIGH paths already cover: CI, skills, AGENTS.md, hooks, check scripts,
+# lint/test configs, dependencies, DB migrations, infra (Terraform/CDK/Docker/deploy),
+# and monetary-impact paths (AWS/cloud/billing/payments/pricing).
+# ---------------------------------------------------------------------------
+[risk]
+auto_merge_tiers = ["low", "medium"]
+extra_high_patterns = []
+
+# ---------------------------------------------------------------------------
+# Pluggable domain-skill hooks (Step 5)
+# Dormant until you add rules here or in a project's .foundry/foundry.toml.
+# Example:
+# [[hooks.domain_skills]]
+# name = "db-migrations"
+# skill = "postgres-migrations"
+# path_globs = ["**/migrations/**", "**/*.sql"]
+# reason = "Ensure zero-downtime migration patterns"
+# ---------------------------------------------------------------------------
+[hooks]
+domain_skills = []

@@ -1,0 +1,29 @@
+# Per-project Foundry overrides (<project>/.foundry/foundry.toml)
+# Only specify what differs from ~/.config/foundry/foundry.toml.
+
+[project]
+# repo = "owner/name"
+base_branch = "main"
+
+# Override individual agent roles for this project only:
+# [agents.worker]
+# provider = "claudeAgent"
+# model = "claude-sonnet-5-5"
+# options = { effort = "high" }
+#
+# [agents.reviewer_standards]
+# provider = "codex"
+# model = "gpt-6.3-astra"
+# options = { reasoningEffort = "high" }
+
+[risk]
+# Add project-specific HIGH-risk paths that must always wait for owner merge:
+extra_high_patterns = []
+
+# Optional project-specific domain-skill hooks (dormant if empty):
+# [[hooks.domain_skills]]
+# name = "animations"
+# skill = "animate"
+# path_globs = ["src/**/animations/**"]
+# content_regex = "framer-motion|reanimated"
+# reason = "Enforce UI motion & reduced-motion standards"

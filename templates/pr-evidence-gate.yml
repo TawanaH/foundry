@@ -1,0 +1,76 @@
+name: Foundry PR Evidence Gate
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+jobs:
+  pr-evidence:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check PR verification evidence
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+
+          body = os.environ.get("PR_BODY", "")
+          heading = re.search(
+              r"^#{1,3}\s+(?:verification|evidence|acceptance\s+criteria)\b",
+              body,
+              re.IGNORECASE | re.MULTILINE,
+          )
+          if not heading:
+              print("::error::PR body is missing a `## Verification` section with a criteria table.")
+              sys.exit(1)
+
+          rest = body[heading.end():]
+          nxt = re.search(r"^#{1,2}\s+\S", rest, re.MULTILINE)
+          section = rest[:nxt.start()] if nxt else rest
+
+          rows = []
+          in_table = False
+          for line in section.splitlines():
+              if re.match(r"^\s*\|?\s*:?-{2,}:?\s*\|", line):
+                  in_table = True
+                  continue
+              if in_table:
+                  s = line.strip()
+                  if not s or "|" not in s:
+                      in_table = False
+                      continue
+                  cells = [c.strip() for c in s.strip("|").split("|")]
+                  if any(cells):
+                      rows.append(cells)
+
+          if not rows:
+              print("::error::`## Verification` must include a Markdown criteria table (`| Criterion | Status | Proof |`).")
+              sys.exit(1)
+
+          placeholder = re.compile(r"\b(?:TODO|TBD|FIXME|PENDING)\b|<[^>]+>", re.IGNORECASE)
+          errors = []
+          for idx, cells in enumerate(rows, 1):
+              if len(cells) < 2 or len(cells[-1]) < 3:
+                  errors.append(f"Row {idx} has an empty Proof cell.")
+              elif placeholder.search(cells[-1]):
+                  errors.append(f"Row {idx} contains placeholder text in Proof: {cells[-1]}")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+
+          print(f"Foundry PR evidence gate passed ({len(rows)} verified criteria).")
+          PY
